@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
+<meta name="theme-color" content="#060e1a"/>
+<meta name="color-scheme" content="dark"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="application-name" content="BattCalc"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="BattCalc"/>
+<meta name="description" content="Battery SoC, DoD & Runtime Calculator for solar/inverter setups"/>
+<title>BattCalc — Battery Calculator</title>
+<link rel="manifest" href="manifest.json"/>
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"/>
+<link rel="apple-touch-icon" href="icon-192.png"/>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@400;700;900&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #060e1a;
+    --bg2: #0a1628;
+    --bg3: #0d1b2a;
+    --card: #0d1b2a;
+    --border: #1e3a5f;
+    --accent: #00e5a0;
+    --warn: #f0a500;
+    --danger: #ff4444;
+    --hot: #ff6b35;
+    --text: #e0f0ff;
+    --muted: #4a7fa5;
+    --mono: 'Share Tech Mono', monospace;
+    --sans: 'Exo 2', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); overflow-x: hidden; }
+  body { display: flex; flex-direction: column; }
+
+  /* SPLASH */
+  #splash {
+    position: fixed; inset: 0; background: var(--bg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 999; transition: opacity 0.6s;
+  }
+  #splash.hide { opacity: 0; pointer-events: none; }
+  .splash-icon { font-size: 64px; animation: pulse 1.2s ease-in-out infinite; }
+  .splash-title { font-family: var(--mono); font-size: 22px; color: var(--accent); letter-spacing: 4px; margin-top: 16px; }
+  .splash-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 3px; margin-top: 6px; }
+  .splash-bar { width: 160px; height: 3px; background: var(--border); border-radius: 2px; margin-top: 30px; overflow: hidden; }
+  .splash-fill { height: 100%; background: var(--accent); border-radius: 2px; animation: load 1.4s ease-out forwards; }
+  @keyframes load { from { width: 0 } to { width: 100% } }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+
+  /* HEADER */
+  #header {
+    background: linear-gradient(90deg, var(--bg2), #0d2040);
+    border-bottom: 2px solid #00e5a033;
+    padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));
+    position: sticky; top: 0; z-index: 10;
+    box-shadow: 0 4px 32px #00000088;
+  }
+  .header-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .header-icon {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: linear-gradient(135deg, #00e5a033, #00e5a011);
+    border: 1.5px solid #00e5a066;
+    display: flex; align-items: center; justify-content: center; font-size: 20px;
+  }
+  .header-title { font-size: 17px; font-weight: 900; letter-spacing: 1px; font-family: var(--sans); }
+  .header-sub { font-size: 10px; color: var(--muted); font-family: var(--mono); letter-spacing: 2px; }
+
+  /* TABS */
+  .tabs { display: flex; gap: 6px; padding-bottom: 0; }
+  .tab {
+    padding: 8px 14px; border-radius: 8px 8px 0 0; border: none; cursor: pointer;
+    font-size: 12px; font-weight: 700; font-family: var(--sans);
+    transition: all 0.2s; flex: 1; text-align: center;
+    background: transparent; color: var(--muted); border: 1px solid var(--border); border-bottom: none;
+  }
+  .tab.active { background: var(--accent); color: #060e1a; border-color: var(--accent); }
+
+  /* CONTENT */
+  #content {
+    flex: 1; overflow-y: auto;
+    padding: 14px calc(14px + env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+  }
+  .pane { display: none; flex-direction: column; gap: 14px; }
+  .pane.active { display: flex; }
+
+  /* CARDS */
+  .card {
+    background: linear-gradient(145deg, var(--bg3), #112233);
+    border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px;
+    box-shadow: 0 4px 24px #00000066;
+  }
+  .label {
+    font-size: 10px; font-family: var(--mono); color: var(--muted);
+    letter-spacing: 2px; text-transform: uppercase; margin-bottom: 10px;
+  }
+
+  /* GRID */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; }
+
+  /* STAT BOX */
+  .stat {
+    background: var(--bg2); border-radius: 12px; padding: 12px 12px;
+    border: 1px solid #00e5a022; transition: box-shadow 0.3s;
+  }
+  .stat.glow { box-shadow: 0 0 16px #00e5a044; }
+  .stat.warn { border-color: #f0a50033; }
+  .stat.warn.glow { box-shadow: 0 0 16px #f0a50044; }
+  .stat.danger { border-color: #ff444433; }
+  .stat.danger.glow { box-shadow: 0 0 16px #ff444444; }
+  .stat-label { font-size: 9px; color: var(--muted); font-family: var(--mono); letter-spacing: 2px; margin-bottom: 4px; }
+  .stat-val { font-size: 22px; font-weight: 900; font-family: var(--mono); }
+  .stat-unit { font-size: 11px; font-weight: 400; color: var(--muted); margin-left: 3px; }
+
+  /* INPUTS */
+  .num-wrap { display: flex; align-items: center; gap: 8px; }
+  .num-input {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text); font-size: 18px; font-weight: 700; padding: 8px 12px;
+    width: 90px; outline: none; font-family: var(--mono);
+    -moz-appearance: textfield;
+  }
+  .num-input::-webkit-outer-spin-button,
+  .num-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .num-unit { color: var(--muted); font-size: 13px; }
+
+  /* SLIDER */
+  .slider-wrap { padding: 6px 0; }
+  input[type=range] {
+    width: 100%; appearance: none; -webkit-appearance: none;
+    height: 6px; border-radius: 3px; outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 20px; height: 20px;
+    border-radius: 50%; background: var(--accent);
+    box-shadow: 0 0 8px #00e5a088; cursor: pointer;
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--accent); border: none; cursor: pointer;
+  }
+  .slider-row { display: flex; justify-content: space-between; margin-top: 4px; }
+  .slider-row span { font-size: 10px; font-family: var(--mono); color: var(--muted); }
+
+  /* BATTERY TYPE BUTTONS */
+  .type-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .type-btn {
+    padding: 8px 16px; border-radius: 8px; cursor: pointer;
+    font-weight: 700; font-size: 13px; font-family: var(--sans);
+    transition: all 0.2s; background: transparent;
+  }
+
+  /* GAUGE */
+  #gauge-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  #gauge-label { font-size: 10px; color: var(--muted); font-family: var(--mono); letter-spacing: 2px; }
+  #gauge-bars { display: flex; gap: 3px; align-items: flex-end; }
+  .g-seg { border-radius: 3px; transition: all 0.3s; position: relative; }
+  #gauge-pct { font-size: 36px; font-weight: 900; font-family: var(--mono); color: var(--accent); }
+
+  /* ALERT BOXES */
+  .alert {
+    border-radius: 12px; padding: 14px 16px;
+    display: flex; gap: 10px; align-items: flex-start;
+  }
+  .alert.danger { background: #ff444422; border: 1px solid #ff444466; }
+  .alert.warn { background: #f0a50022; border: 1px solid #f0a50066; }
+  .alert.info { background: #00e5a011; border: 1px solid #00e5a033; }
+  .alert-icon { font-size: 22px; line-height: 1; }
+  .alert-title { font-weight: 700; font-size: 12px; font-family: var(--mono); letter-spacing: 1px; }
+  .alert-body { font-size: 12px; margin-top: 3px; line-height: 1.6; color: #a0c4d8; }
+
+  /* QUICK PRESET BUTTONS */
+  .preset-btn {
+    padding: 8px 4px; border-radius: 7px; cursor: pointer;
+    font-size: 10px; font-family: var(--mono); text-align: center;
+    transition: all 0.2s; background: transparent;
+  }
+
+  /* RUNTIME BARS */
+  .rt-row { margin-bottom: 10px; }
+  .rt-meta { display: flex; justify-content: space-between; margin-bottom: 3px; }
+  .rt-name { font-size: 10px; color: var(--muted); font-family: var(--mono); }
+  .rt-val { font-size: 11px; font-family: var(--mono); font-weight: 700; }
+  .rt-track { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+  .rt-fill { height: 100%; border-radius: 3px; transition: width 0.4s; }
+
+  /* INSTALL BANNER */
+  #install-banner {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: linear-gradient(90deg, #0d2040, #0a1628);
+    border-top: 1px solid var(--accent);
+    padding: 12px calc(16px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+    display: none; align-items: center;
+    gap: 12px; z-index: 20; box-shadow: 0 -4px 24px #00000088;
+  }
+  #install-banner.show { display: flex; }
+  #install-btn {
+    padding: 8px 18px; background: var(--accent); color: #060e1a;
+    border: none; border-radius: 8px; font-weight: 800; font-size: 13px;
+    cursor: pointer; white-space: nowrap; font-family: var(--sans);
+  }
+  #install-close { background: none; border: none; color: var(--muted); font-size: 18px; cursor: pointer; margin-left: auto; }
+  #install-text { font-size: 12px; color: var(--text); flex: 1; }
+
+  /* OFFLINE BADGE */
+  #offline-badge {
+    position: fixed; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right));
+    background: #ff444488; color: white; font-family: var(--mono);
+    font-size: 10px; padding: 4px 8px; border-radius: 6px;
+    display: none; z-index: 100; letter-spacing: 1px;
+  }
+  #offline-badge.show { display: block; }
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="splash-icon">⚡</div>
+  <div class="splash-title">BATTCALC</div>
+  <div class="splash-sub">SOC · DOD · RUNTIME</div>
+  <div class="splash-bar"><div class="splash-fill"></div></div>
+</div>
+
+<!-- OFFLINE BADGE -->
+<div id="offline-badge">OFFLINE</div>
+
+<!-- HEADER -->
+<div id="header">
+  <div class="header-row">
+    <div class="header-icon">⚡</div>
+    <div>
+      <div class="header-title">BATTERY CALCULATOR</div>
+      <div class="header-sub">SOC · DOD · RUNTIME ANALYZER</div>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" data-tab="bank" onclick="switchTab('bank')">🔋 Bank</button>
+    <button class="tab" data-tab="monitor" onclick="switchTab('monitor')">📊 Monitor</button>
+    <button class="tab" data-tab="load" onclick="switchTab('load')">⚡ Load</button>
+  </div>
+</div>
+
+<!-- CONTENT -->
+<div id="content">
+
+  <!-- BANK SETUP -->
+  <div class="pane active" id="pane-bank">
+
+    <div class="card">
+      <div class="label">Battery Type</div>
+      <div class="type-btns" id="type-btns"></div>
+    </div>
+
+    <div class="card">
+      <div class="label">Bank Configuration</div>
+      <div class="grid2">
+        <div>
+          <div class="label" style="margin-bottom:6px">NOMINAL VOLTAGE</div>
+          <div class="num-wrap">
+            <input class="num-input" type="number" id="nomV" value="24" min="6" max="96" step="6" oninput="calc()"/>
+            <span class="num-unit">V</span>
+          </div>
+        </div>
+        <div>
+          <div class="label" style="margin-bottom:6px">CAPACITY / UNIT</div>
+          <div class="num-wrap">
+            <input class="num-input" type="number" id="capAh" value="230" min="10" max="1000" step="10" oninput="calc()"/>
+            <span class="num-unit">Ah</span>
+          </div>
+        </div>
+        <div>
+          <div class="label" style="margin-bottom:6px">NUMBER OF UNITS</div>
+          <div class="num-wrap">
+            <input class="num-input" type="number" id="numBatt" value="2" min="1" max="20" oninput="calc()"/>
+            <span class="num-unit">pcs</span>
+          </div>
+        </div>
+        <div>
+          <div class="label" style="margin-bottom:6px">MAX DoD LIMIT</div>
+          <div class="num-wrap">
+            <input class="num-input" type="number" id="dodLimitNum" value="50" min="10" max="100" oninput="syncDod('num')"/>
+            <span class="num-unit">%</span>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:14px">
+        <div class="slider-row" style="margin-bottom:4px">
+          <span>DoD LIMIT: <span id="dodPct">50</span>%</span>
+          <span>CUTOFF: <span id="cutoffV">—</span> V</span>
+        </div>
+        <div class="slider-wrap">
+          <input type="range" id="dodSlider" min="10" max="100" value="50" oninput="syncDod('slider')"/>
+        </div>
+      </div>
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;gap:14px">
+        <div>
+          <div class="label" style="margin-bottom:6px">PEUKERT EXP (k)</div>
+          <div class="num-wrap">
+            <input class="num-input" type="number" id="peukertK" value="1.02" min="1" max="1.5" step="0.01" oninput="calc()"/>
+          </div>
+        </div>
+        <div style="font-size:9px;color:var(--muted);font-family:var(--mono);line-height:1.6;text-align:right;max-width:58%">
+          CAPACITY DERATES AT HIGH DISCHARGE CURRENT. AUTO-SET PER CHEMISTRY — OVERRIDE TO MATCH YOUR DATASHEET. CAPACITY RATED @ C20.
+        </div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="stat glow"><div class="stat-label">TOTAL CAPACITY</div><div class="stat-val" id="totalAh" style="color:var(--accent)">—<span class="stat-unit">Ah</span></div></div>
+      <div class="stat glow"><div class="stat-label">TOTAL ENERGY</div><div class="stat-val" id="totalWh" style="color:var(--accent)">—<span class="stat-unit">kWh</span></div></div>
+      <div class="stat warn glow"><div class="stat-label">USABLE CAPACITY</div><div class="stat-val" id="usableAh" style="color:var(--warn)">—<span class="stat-unit">Ah</span></div></div>
+      <div class="stat warn glow"><div class="stat-label">USABLE ENERGY</div><div class="stat-val" id="usableWh" style="color:var(--warn)">—<span class="stat-unit">kWh</span></div></div>
+    </div>
+
+    <div class="card">
+      <div class="label">Voltage Threshold at DoD Limit</div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-size:10px;color:var(--muted);font-family:var(--mono)">CUTOFF VOLTAGE</div>
+          <div style="font-size:30px;font-weight:900;font-family:var(--mono);color:var(--hot)"><span id="cutoffBig">—</span><span style="font-size:14px;color:var(--muted)"> V</span></div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:10px;color:var(--muted);font-family:var(--mono)">CONFIG</div>
+          <div style="font-size:16px;font-weight:700;font-family:var(--sans)" id="configLabel" style="color:var(--accent)">—</div>
+          <div style="font-size:11px;color:var(--muted);font-family:var(--mono)" id="configSub">—</div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /bank -->
+
+  <!-- MONITOR -->
+  <div class="pane" id="pane-monitor">
+
+    <div class="card">
+      <div class="label">Current State of Charge (SoC)</div>
+      <div class="slider-wrap">
+        <input type="range" id="socSlider" min="0" max="100" value="80" oninput="syncSoc()"/>
+      </div>
+      <div class="slider-row">
+        <span style="color:var(--danger)">0%</span>
+        <span>SoC: <b id="socPct">80</b>%</span>
+        <span style="color:var(--accent)">100%</span>
+      </div>
+    </div>
+
+    <div class="card" style="display:flex;flex-direction:column;align-items:center;padding:20px">
+      <div id="gauge-wrap">
+        <div id="gauge-label">CHARGE LEVEL</div>
+        <div id="gauge-bars"></div>
+        <div id="gauge-pct">80%</div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="stat glow"><div class="stat-label">CURRENT SoC</div><div class="stat-val" id="m-soc" style="color:var(--accent)">—<span class="stat-unit">%</span></div></div>
+      <div class="stat warn"><div class="stat-label">DEPTH OF DISCHARGE</div><div class="stat-val" id="m-dod" style="color:var(--warn)">—<span class="stat-unit">%</span></div></div>
+      <div class="stat"><div class="stat-label">EST. VOLTAGE</div><div class="stat-val" id="m-volt" style="color:var(--accent)">—<span class="stat-unit">V</span></div></div>
+      <div class="stat"><div class="stat-label">CUTOFF AT</div><div class="stat-val" id="m-cutoff" style="color:var(--hot)">—<span class="stat-unit">V</span></div></div>
+      <div class="stat"><div class="stat-label">CURRENT Ah</div><div class="stat-val" id="m-ah" style="color:var(--accent)">—<span class="stat-unit">Ah</span></div></div>
+      <div class="stat"><div class="stat-label">USABLE LEFT</div><div class="stat-val" id="m-left" style="color:var(--warn)">—<span class="stat-unit">Ah</span></div></div>
+    </div>
+
+    <div id="alert-danger" class="alert danger" style="display:none">
+      <div class="alert-icon">⚠️</div>
+      <div><div class="alert-title" style="color:#ff6b6b">DoD LIMIT EXCEEDED</div><div class="alert-body" id="alert-danger-body"></div></div>
+    </div>
+    <div id="alert-warn" class="alert warn" style="display:none">
+      <div class="alert-icon">🔔</div>
+      <div><div class="alert-title" style="color:#f0c060">APPROACHING DoD LIMIT</div><div class="alert-body">Switch to 12V backup battery or reduce load soon.</div></div>
+    </div>
+    <div id="alert-ok" class="alert info" style="display:none">
+      <div class="alert-icon">✅</div>
+      <div><div class="alert-title" style="color:var(--accent)">BATTERY HEALTHY</div><div class="alert-body">Operating within safe DoD limits.</div></div>
+    </div>
+
+  </div><!-- /monitor -->
+
+  <!-- LOAD CALCULATOR -->
+  <div class="pane" id="pane-load">
+
+    <div class="card">
+      <div class="label">Load Power</div>
+      <div class="num-wrap" style="margin-bottom:10px">
+        <input class="num-input" type="number" id="loadW" value="300" min="1" max="10000" step="10" oninput="syncLoad('num')"/>
+        <span class="num-unit">Watts</span>
+      </div>
+      <div class="slider-wrap">
+        <input type="range" id="loadSlider" min="10" max="5000" step="10" value="300" oninput="syncLoad('slider')"/>
+      </div>
+      <div class="grid4" style="margin-top:10px" id="presets"></div>
+    </div>
+
+    <div class="card">
+      <div class="label">Current Bank State</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div>
+          <div style="font-size:10px;color:var(--muted);font-family:var(--mono)">SoC</div>
+          <div style="font-size:28px;font-weight:900;font-family:var(--mono);color:var(--accent)"><span id="l-soc">80</span>%</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:10px;color:var(--muted);font-family:var(--mono)">USABLE REMAINING</div>
+          <div style="font-size:20px;font-weight:800;font-family:var(--mono);color:var(--warn)"><span id="l-rem-wh">—</span> Wh</div>
+        </div>
+      </div>
+      <div class="slider-wrap">
+        <input type="range" id="socSlider2" min="0" max="100" value="80" oninput="syncSoc2()"/>
+      </div>
+      <div style="text-align:center;font-size:9px;color:var(--muted);font-family:var(--mono);margin-top:2px">← DRAG TO SET CURRENT SoC</div>
+    </div>
+
+    <div class="grid2">
+      <div class="stat glow"><div class="stat-label">RUNTIME</div><div class="stat-val" id="l-hrs" style="color:var(--accent)">—<span class="stat-unit">hrs</span></div></div>
+      <div class="stat glow"><div class="stat-label">RUNTIME</div><div class="stat-val" id="l-hm" style="color:var(--accent)">—</div></div>
+      <div class="stat warn"><div class="stat-label">LOAD CURRENT</div><div class="stat-val" id="l-amps" style="color:var(--warn)">—<span class="stat-unit">A</span></div></div>
+      <div class="stat"><div class="stat-label">DAILY (12hr)</div><div class="stat-val" id="l-kwh" style="color:#4fc3f7">—<span class="stat-unit">kWh</span></div></div>
+      <div class="stat"><div class="stat-label">PEUKERT DERATE</div><div class="stat-val" id="l-peuk" style="color:#4fc3f7">—<span class="stat-unit">×</span></div></div>
+      <div class="stat warn"><div class="stat-label">EFFECTIVE Ah @ LOAD</div><div class="stat-val" id="l-effah" style="color:var(--warn)">—<span class="stat-unit">Ah</span></div></div>
+    </div>
+
+    <div class="card">
+      <div class="label">Runtime at Different Loads</div>
+      <div id="rt-bars"></div>
+    </div>
+
+    <div class="alert info" id="l-tip">
+      <div class="alert-icon">💡</div>
+      <div>
+        <div class="alert-title" style="color:var(--accent)">SWITCH RECOMMENDATION</div>
+        <div class="alert-body" id="l-tip-body"></div>
+      </div>
+    </div>
+
+  </div><!-- /load -->
+
+</div><!-- /content -->
+
+<!-- INSTALL BANNER -->
+<div id="install-banner">
+  <div class="alert-icon">📲</div>
+  <div id="install-text">Add BattCalc to your home screen for offline use</div>
+  <button id="install-btn" onclick="installApp()">Install</button>
+  <button id="install-close" onclick="dismissInstall()">✕</button>
+</div>
+
+<script>
+// ── DATA ────────────────────────────────────────────────────────────────────
+// Capacity is assumed rated at the C20 (20-hour) discharge rate; Peukert's law
+// derates the effective Ah when you draw current faster than that.
+const PEUKERT_RATE_H = 20;
+
+const TYPES = {
+  LiFePO4: {
+    label: 'LiFePO4', color: '#00e5a0', nomCell: 3.2, cells12: 4, peukert: 1.02,
+    tbl: [{s:100,v:3.65},{s:90,v:3.40},{s:80,v:3.35},{s:70,v:3.32},
+          {s:60,v:3.30},{s:50,v:3.28},{s:40,v:3.25},{s:30,v:3.22},
+          {s:20,v:3.18},{s:10,v:3.10},{s:0,v:2.50}]
+  },
+  AGM: {
+    label: 'AGM / SLA', color: '#f0a500', nomCell: 2.0, cells12: 6, peukert: 1.12,
+    tbl: [{s:100,v:2.15},{s:90,v:2.12},{s:80,v:2.10},{s:70,v:2.07},
+          {s:60,v:2.05},{s:50,v:2.02},{s:40,v:1.99},{s:30,v:1.96},
+          {s:20,v:1.92},{s:10,v:1.85},{s:0,v:1.75}]
+  },
+  Gel: {
+    label: 'Gel', color: '#4fc3f7', nomCell: 2.0, cells12: 6, peukert: 1.20,
+    tbl: [{s:100,v:2.13},{s:90,v:2.10},{s:80,v:2.08},{s:70,v:2.05},
+          {s:60,v:2.03},{s:50,v:2.00},{s:40,v:1.97},{s:30,v:1.94},
+          {s:20,v:1.90},{s:10,v:1.83},{s:0,v:1.75}]
+  }
+};
+
+const PRESETS = [
+  {w:80, l:'Cooler DC'}, {w:250, l:'Cooler AC'}, {w:100, l:'LED TV'}, {w:1500, l:'Fridge'}
+];
+
+let battType = 'LiFePO4';
+let soc = 80;
+
+// ── HELPERS ─────────────────────────────────────────────────────────────────
+function getV(type, socVal, nomV) {
+  const t = TYPES[type];
+  const scaledNom = t.nomCell * t.cells12;
+  const tbl = t.tbl;
+  let cellV = tbl[tbl.length-1].v;
+  for (let i = 0; i < tbl.length-1; i++) {
+    if (socVal >= tbl[i+1].s) {
+      const r = tbl[i].v - tbl[i+1].v;
+      const sr = tbl[i].s - tbl[i+1].s;
+      cellV = tbl[i+1].v + ((socVal - tbl[i+1].s) / sr) * r;
+      break;
+    }
+  }
+  return ((cellV / t.nomCell) * nomV).toFixed(2);
+}
+
+function n(id) { return document.getElementById(id); }
+function set(id, val) { const el = n(id); if(el) el.innerHTML = val; }
+
+// ── PEUKERT ─────────────────────────────────────────────────────────────────
+// Effective-capacity factor for drawing `loadA` from a bank rated `ratedA` at the
+// C20 rate, with Peukert exponent `k`. Capped at 1: discharging slower than the
+// rated rate is not credited with bonus capacity (conservative for planning).
+function peukertFactor(loadA, ratedA, k) {
+  if (loadA <= 0 || ratedA <= 0 || k <= 1) return 1;
+  return Math.min(1, Math.pow(ratedA / loadA, k - 1));
+}
+// Peukert-corrected runtime in hours for `watts` drawn from `remAh` usable Ah.
+function rtHours(remAh, watts, nomV, ratedA, k) {
+  if (watts <= 0 || nomV <= 0) return 0;
+  const loadA = watts / nomV;
+  return remAh * peukertFactor(loadA, ratedA, k) / loadA;
+}
+
+// ── INIT DYNAMIC ELEMENTS ───────────────────────────────────────────────────
+function initTypeBtns() {
+  const pk = n('peukertK');
+  if (pk) pk.value = TYPES[battType].peukert;   // reset Peukert k to the chemistry default
+  const wrap = n('type-btns');
+  wrap.innerHTML = '';
+  Object.entries(TYPES).forEach(([key, val]) => {
+    const b = document.createElement('button');
+    b.className = 'type-btn';
+    b.textContent = val.label;
+    b.style.border = `1.5px solid ${battType === key ? val.color : '#1e3a5f'}`;
+    b.style.color = battType === key ? val.color : '#4a7fa5';
+    b.style.background = battType === key ? val.color + '22' : 'transparent';
+    b.onclick = () => { battType = key; initTypeBtns(); calc(); };
+    wrap.appendChild(b);
+  });
+}
+
+function initPresets() {
+  const wrap = n('presets');
+  wrap.innerHTML = '';
+  PRESETS.forEach(p => {
+    const b = document.createElement('button');
+    b.className = 'preset-btn';
+    b.innerHTML = p.l + '<br><b>' + p.w + 'W</b>';
+    const loadW = parseInt(n('loadW').value);
+    b.style.border = `1px solid ${loadW===p.w ? 'var(--accent)' : 'var(--border)'}`;
+    b.style.color = loadW===p.w ? 'var(--accent)' : 'var(--muted)';
+    b.onclick = () => {
+      n('loadW').value = p.w;
+      n('loadSlider').value = p.w;
+      calc();
+      initPresets();
+    };
+    wrap.appendChild(b);
+  });
+}
+
+function buildGauge(socVal, dodLimit) {
+  const segs = 20;
+  const filled = Math.round((socVal / 100) * segs);
+  const dodLine = Math.round(((100 - dodLimit) / 100) * segs);
+  let html = '';
+  for (let i = segs - 1; i >= 0; i--) {
+    const isFilled = i < filled;
+    const isDod = i === dodLine;
+    const h = 10 + (segs - 1 - i) * 1.4;
+    let bg = '#1a2a3a';
+    let bdr = '1px solid var(--border)';
+    let shadow = 'none';
+    if (isFilled) {
+      bg = i > segs * 0.6 ? '#00e5a0' : i > segs * 0.3 ? '#f0a500' : '#ff4444';
+      bdr = `1px solid ${bg}88`;
+      shadow = `0 0 6px ${bg}66`;
+    }
+    if (isDod) bdr = '2px solid #ff6b35';
+    const dodTip = isDod ? `<div style="position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-size:8px;color:#ff6b35;white-space:nowrap;font-family:var(--mono)">DoD</div>` : '';
+    html += `<div class="g-seg" style="width:13px;height:${h}px;background:${bg};border:${bdr};box-shadow:${shadow};position:relative">${dodTip}</div>`;
+  }
+  n('gauge-bars').innerHTML = html;
+}
+
+function buildRtBars(remAh, nomV, ratedA, k) {
+  const loadW = parseFloat(n('loadW').value) || 300;
+  const items = [
+    {label:'At 25% load', w: loadW*0.25, color:'#00e5a0'},
+    {label:'At 50% load', w: loadW*0.5,  color:'#f0a500'},
+    {label:'At 100% load',w: loadW,       color:'#ff6b35'},
+    {label:'At 150% load',w: loadW*1.5,   color:'#ff4444'},
+  ];
+  let html = '';
+  items.forEach(it => {
+    const hrs = rtHours(remAh, it.w, nomV, ratedA, k);   // Peukert-corrected per load level
+    const pct = Math.min(100, (hrs / 24) * 100);
+    html += `<div class="rt-row">
+      <div class="rt-meta">
+        <span class="rt-name">${it.label} (${it.w.toFixed(0)}W)</span>
+        <span class="rt-val" style="color:${it.color}">${hrs.toFixed(1)} hrs</span>
+      </div>
+      <div class="rt-track"><div class="rt-fill" style="width:${pct}%;background:${it.color}"></div></div>
+    </div>`;
+  });
+  n('rt-bars').innerHTML = html;
+}
+
+// ── SLIDER UPDATES ───────────────────────────────────────────────────────────
+function syncDod(src) {
+  const val = src === 'slider' ? parseInt(n('dodSlider').value) : parseInt(n('dodLimitNum').value);
+  n('dodSlider').value = val;
+  n('dodLimitNum').value = val;
+  calc();
+}
+
+function syncSoc() {
+  soc = parseInt(n('socSlider').value);
+  n('socSlider2').value = soc;
+  calc();
+}
+
+function syncSoc2() {
+  soc = parseInt(n('socSlider2').value);
+  n('socSlider').value = soc;
+  calc();
+}
+
+function syncLoad(src) {
+  const val = src === 'slider' ? parseInt(n('loadSlider').value) : parseInt(n('loadW').value);
+  n('loadSlider').value = val;
+  n('loadW').value = val;
+  initPresets();
+  calc();
+}
+
+// ── MAIN CALC ────────────────────────────────────────────────────────────────
+function calc() {
+  const nomV     = parseFloat(n('nomV').value) || 24;
+  const capAh    = parseFloat(n('capAh').value) || 230;
+  const numBatt  = parseFloat(n('numBatt').value) || 2;
+  const dodLimit = parseFloat(n('dodLimitNum').value) || 50;
+  const loadW    = parseFloat(n('loadW').value) || 300;
+  const t        = TYPES[battType];
+
+  const totalAh      = capAh * numBatt;
+  const totalWh      = totalAh * nomV;
+  const usableAh     = totalAh * (dodLimit / 100);
+  const usableWh     = usableAh * nomV;
+  const cutoffSoc    = 100 - dodLimit;
+  const cutoffV      = getV(battType, cutoffSoc, nomV);
+  const currentV     = getV(battType, soc, nomV);
+  const currentAh    = totalAh * (soc / 100);
+  const minAh        = totalAh * ((100 - dodLimit) / 100);
+  const remUsableAh  = Math.max(0, currentAh - minAh);
+  const remUsableWh  = remUsableAh * nomV;
+  const dod          = 100 - soc;
+
+  // Peukert correction — capacity rated at the C20 rate; effective Ah falls as the load current rises.
+  const kP           = Math.max(1, parseFloat(n('peukertK').value) || t.peukert || 1);
+  const loadA        = nomV > 0 ? loadW / nomV : 0;
+  const ratedA       = totalAh / PEUKERT_RATE_H;
+  const pFactor      = peukertFactor(loadA, ratedA, kP);
+  const effRemAh     = remUsableAh * pFactor;
+  const runtimeHrs   = rtHours(remUsableAh, loadW, nomV, ratedA, kP);
+
+  // Update slider track color
+  ['dodSlider','socSlider','socSlider2','loadSlider'].forEach(id => {
+    const el = n(id);
+    if (!el) return;
+    const min = parseFloat(el.min), max = parseFloat(el.max), val = parseFloat(el.value);
+    const pct = ((val - min) / (max - min)) * 100;
+    el.style.background = `linear-gradient(to right, var(--accent) 0%, var(--accent) ${pct}%, var(--border) ${pct}%, var(--border) 100%)`;
+  });
+
+  // ─ Bank tab ─
+  set('dodPct', dodLimit);
+  set('cutoffV', cutoffV);
+  set('cutoffBig', cutoffV);
+  set('totalAh', `${totalAh}<span class="stat-unit">Ah</span>`);
+  set('totalWh', `${(totalWh/1000).toFixed(1)}<span class="stat-unit">kWh</span>`);
+  set('usableAh', `${usableAh.toFixed(0)}<span class="stat-unit">Ah</span>`);
+  set('usableWh', `${(usableWh/1000).toFixed(1)}<span class="stat-unit">kWh</span>`);
+  n('configLabel').textContent = t.label;
+  n('configLabel').style.color = t.color;
+  set('configSub', `${nomV}V · ${totalAh}Ah`);
+
+  // ─ Monitor tab ─
+  set('socPct', soc);
+  n('gauge-pct').textContent = soc + '%';
+  n('gauge-pct').style.color = soc > 60 ? '#00e5a0' : soc > 30 ? '#f0a500' : '#ff4444';
+  buildGauge(soc, dodLimit);
+  set('m-soc', `${soc}<span class="stat-unit">%</span>`);
+  set('m-dod', `${dod}<span class="stat-unit">%</span>`);
+  n('m-dod').style.color = dod > dodLimit ? 'var(--danger)' : 'var(--warn)';
+  set('m-volt', `${currentV}<span class="stat-unit">V</span>`);
+  set('m-cutoff', `${cutoffV}<span class="stat-unit">V</span>`);
+  set('m-ah', `${currentAh.toFixed(0)}<span class="stat-unit">Ah</span>`);
+  set('m-left', `${remUsableAh.toFixed(0)}<span class="stat-unit">Ah</span>`);
+  n('m-left').style.color = remUsableAh < totalAh * 0.15 ? 'var(--danger)' : 'var(--warn)';
+
+  // Alerts
+  const aDanger = n('alert-danger'), aWarn = n('alert-warn'), aOk = n('alert-ok');
+  if (dod > dodLimit) {
+    aDanger.style.display = 'flex'; aWarn.style.display = 'none'; aOk.style.display = 'none';
+    set('alert-danger-body', `Current DoD (${dod}%) exceeds your ${dodLimit}% limit. Battery health at risk — switch to 12V backup now.`);
+  } else if (dod >= dodLimit - 10) {
+    aDanger.style.display = 'none'; aWarn.style.display = 'flex'; aOk.style.display = 'none';
+  } else {
+    aDanger.style.display = 'none'; aWarn.style.display = 'none'; aOk.style.display = 'flex';
+  }
+
+  // ─ Load tab ─
+  set('l-soc', soc);
+  n('socSlider2').value = soc;
+  set('l-rem-wh', remUsableWh.toFixed(0));
+  set('l-hrs', `${runtimeHrs.toFixed(1)}<span class="stat-unit">hrs</span>`);
+  const hh = Math.floor(runtimeHrs), mm = Math.round((runtimeHrs % 1) * 60);
+  set('l-hm', `${hh}h ${mm}m`);
+  set('l-amps', `${(loadW / nomV).toFixed(1)}<span class="stat-unit">A</span>`);
+  set('l-kwh', `${(loadW * 12 / 1000).toFixed(1)}<span class="stat-unit">kWh</span>`);
+  set('l-peuk', `${pFactor.toFixed(3)}<span class="stat-unit">×</span>`);
+  n('l-peuk').style.color = pFactor < 0.9 ? 'var(--danger)' : pFactor < 0.98 ? 'var(--warn)' : '#4fc3f7';
+  set('l-effah', `${effRemAh.toFixed(0)}<span class="stat-unit">Ah</span>`);
+  buildRtBars(remUsableAh, nomV, ratedA, kP);
+  const losePct = Math.round((1 - pFactor) * 100);
+  set('l-tip-body',
+    `At DoD <b style="color:var(--warn)">${dodLimit}%</b>, switch cooler to 12V backup. ` +
+    `Your ${nomV}V bank cutoff is <b style="color:var(--hot)">${cutoffV}V</b>. ` +
+    (losePct > 0 ? `Peukert (k=${kP}) trims ~<b style="color:var(--hot)">${losePct}%</b> at this load. ` : '') +
+    `DC cooler (~80W): <b style="color:var(--accent)">${rtHours(remUsableAh,80,nomV,ratedA,kP).toFixed(1)} hrs</b> · ` +
+    `AC cooler (~250W): <b style="color:var(--warn)">${rtHours(remUsableAh,250,nomV,ratedA,kP).toFixed(1)} hrs</b>`
+  );
+}
+
+// ── TABS ────────────────────────────────────────────────────────────────────
+const TABS = ['bank', 'monitor', 'load'];
+function switchTab(tab) {
+  if (!TABS.includes(tab)) tab = 'bank';
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + tab));
+  // Keep the URL hash in sync so home-screen shortcuts / deep links open the right tab.
+  if (location.hash.slice(1) !== tab) history.replaceState(null, '', '#' + tab);
+}
+window.addEventListener('hashchange', () => switchTab(location.hash.slice(1)));
+
+// ── PWA INSTALL ──────────────────────────────────────────────────────────────
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  n('install-banner').classList.add('show');
+});
+function installApp() {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(() => {
+    deferredPrompt = null;
+    n('install-banner').classList.remove('show');
+  });
+}
+function dismissInstall() {
+  n('install-banner').classList.remove('show');
+}
+window.addEventListener('appinstalled', () => n('install-banner').classList.remove('show'));
+
+// ── OFFLINE DETECTION ────────────────────────────────────────────────────────
+function updateOnline() {
+  n('offline-badge').classList.toggle('show', !navigator.onLine);
+}
+window.addEventListener('online', updateOnline);
+window.addEventListener('offline', updateOnline);
+
+// ── SERVICE WORKER ───────────────────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// ── BOOT ─────────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  initTypeBtns();
+  initPresets();
+  calc();
+  updateOnline();
+  switchTab(location.hash.slice(1));   // honour #bank / #monitor / #load deep links & shortcuts
+  setTimeout(() => n('splash').classList.add('hide'), 1600);
+});
+</script>
+</body>
+</html>

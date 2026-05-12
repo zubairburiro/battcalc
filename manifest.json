@@ -1,0 +1,53 @@
+{
+  "id": "./",
+  "name": "BattCalc — Battery Calculator",
+  "short_name": "BattCalc",
+  "description": "SoC, DoD & Runtime calculator for solar/inverter battery setups",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#060e1a",
+  "theme_color": "#060e1a",
+  "orientation": "portrait-primary",
+  "dir": "ltr",
+  "lang": "en",
+  "categories": ["utilities", "productivity"],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Bank Setup",
+      "short_name": "Bank",
+      "description": "Battery type, bank size & DoD limit",
+      "url": "./index.html#bank",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "SoC Monitor",
+      "short_name": "Monitor",
+      "description": "Charge level, voltage & DoD alerts",
+      "url": "./index.html#monitor",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Load & Runtime",
+      "short_name": "Load",
+      "description": "Runtime estimate for a given load",
+      "url": "./index.html#load",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
