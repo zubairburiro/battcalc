@@ -7,31 +7,6 @@
 - `icon-192.png`, `icon-512.png` — App icons (referenced by the manifest)
 - `make-icons.ps1` — Regenerates the two PNG icons (`powershell -ExecutionPolicy Bypass -File make-icons.ps1`)
 
-## How to Host (3 Options)
-
-### Option 1 — GitHub Pages (Free, Easiest)
-1. Create a GitHub repo (e.g. `battcalc`)
-2. Upload **all files in this folder** to the repo root (keep `index.html`, `manifest.json`, `sw.js`, both `icon-*.png`)
-3. Go to Settings → Pages → Branch: main → Save
-4. Your URL: `https://yourusername.github.io/battcalc`
-5. Open on Android Chrome → Install banner appears automatically
-
-### Option 2 — Your MUET/cPanel Hosting
-1. Upload all files to any subdirectory via cPanel File Manager
-   e.g. `/public_html/battcalc/`
-2. Access at: `https://yourdomain.com/battcalc`
-3. Must be HTTPS for PWA install to work
-
-### Option 3 — Netlify Drop (30 seconds)
-1. Go to https://app.netlify.com/drop
-2. Drag this `BattCalcApp` folder onto the page
-3. Get an instant HTTPS URL
-4. Open on Android → install
-
-> The service worker serves cached files, so after the first visit you only get
-> updates the next time you open the app (HTML is fetched network-first; other
-> assets refresh whenever `CACHE` in `sw.js` is bumped).
-
 ## Installing on Android (as a PWA)
 1. Open the HTTPS URL in **Chrome** (Edge / Brave / Samsung Internet also work)
 2. Either tap the **"Add BattCalc to Home Screen"** banner, or use **⋮ menu → Install app / Add to Home screen**
